@@ -71,7 +71,6 @@ PALETTE = list(dict.fromkeys([
 COLS, ROWS = 24, 7
 CELL, PITCH = 4, 5
 GRID_X, GRID_Y = 40, 8
-EATEN_ROWS = {2, 3, 4}
 SHARK_SPEED = (W + 30 + 40) / CROSS_END
 
 
@@ -108,9 +107,22 @@ def shark_x(t):
     return W + 30 - t * SHARK_SPEED
 
 
+def shark_y(t):
+    # a slow swell plus a quicker ripple, so it rises and dips as it cruises
+    return 15 + round(3.2 * math.sin(t * 0.13 + 0.5) + 1.3 * math.sin(t * 0.27))
+
+
 def eat_frame(col):
     cx = GRID_X + col * PITCH + CELL // 2
     return max(0, min(CROSS_END, int((W + 30 + 4 - cx) / SHARK_SPEED)))
+
+
+def eaten_rows(col):
+    """Rows the shark's body passes through at the moment it reaches a column."""
+    sy = shark_y(eat_frame(col))
+    top, bottom = sy + 4, sy + 13
+    return {row for row in range(ROWS)
+            if top <= GRID_Y + row * PITCH + CELL / 2 <= bottom}
 
 
 def regrow_frame(col):
@@ -211,7 +223,7 @@ def draw_commits(d, t, cells):
     for (col, row), level in cells.items():
         x, y = GRID_X + col * PITCH, GRID_Y + row * PITCH
         color = COMMIT[level]
-        if row in EATEN_ROWS:
+        if row in eaten_rows(col):
             ef, rf = eat_frame(col), regrow_frame(col)
             if ef <= t < REGROW_START:
                 if t - ef < 3:
@@ -267,7 +279,7 @@ def draw_fish(d, t):
 
 
 def draw_shark(d, t):
-    sx, sy = int(shark_x(t)), 16
+    sx, sy = int(shark_x(t)), shark_y(t)
     if sx < -36 or sx > W + 2:
         return
     wag = round(math.sin(t * 0.34))
